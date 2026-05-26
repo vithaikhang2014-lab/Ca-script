@@ -1,0 +1,371 @@
+--[[
+    War Machines Advanced Script
+    Optimized for Xeno Executor
+    Features: Silent Aim, ESP, Auto Farm, God Mode
+--]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+-- GUI Setup
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "WarMachinesHub"
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 350, 0, 500)
+mainFrame.Position = UDim2.new(0.5, -175, 0.5, -250)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+mainFrame.BackgroundTransparency = 0.1
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Parent = screenGui
+
+-- Title Bar
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 35)
+titleBar.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+titleBar.Parent = mainFrame
+
+local title = Instance.new("TextLabel")
+title.Text = "War Machines Xeno Hub"
+title.Size = UDim2.new(1, -70, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.Parent = titleBar
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Text = "✕"
+closeBtn.Size = UDim2.new(0, 35, 1, 0)
+closeBtn.Position = UDim2.new(1, -35, 0, 0)
+closeBtn.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 18
+closeBtn.Parent = titleBar
+
+closeBtn.MouseButton1Click:Connect(function()
+    screenGui:Destroy()
+end)
+
+-- Scrollable Content
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Size = UDim2.new(1, 0, 1, -35)
+scrollFrame.Position = UDim2.new(0, 0, 0, 35)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 400)
+scrollFrame.ScrollBarThickness = 6
+scrollFrame.Parent = mainFrame
+
+local uiList = Instance.new("UIListLayout")
+uiList.Padding = UDim.new(0, 10)
+uiList.SortOrder = Enum.SortOrder.LayoutOrder
+uiList.Parent = scrollFrame
+
+-- Toggle Function
+local function createToggle(parent, text, order, callback)
+    local toggleFrame = Instance.new("Frame")
+    toggleFrame.Size = UDim2.new(1, -20, 0, 40)
+    toggleFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    toggleFrame.BorderSizePixel = 0
+    toggleFrame.Parent = parent
+    uiList:AddChild(toggleFrame)
+
+    local label = Instance.new("TextLabel")
+    label.Text = text
+    label.Size = UDim2.new(0.7, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.fromRGB(220, 220, 220)
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 13
+    label.Parent = toggleFrame
+
+    local toggleBtn = Instance.new("TextButton")
+    toggleBtn.Text = "OFF"
+    toggleBtn.Size = UDim2.new(0, 60, 0, 25)
+    toggleBtn.Position = UDim2.new(0.7, 10, 0.5, -12.5)
+    toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
+    toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    toggleBtn.Font = Enum.Font.GothamBold
+    toggleBtn.TextSize = 12
+    toggleBtn.Parent = toggleFrame
+
+    local enabled = false
+    toggleBtn.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        toggleBtn.Text = enabled and "ON" or "OFF"
+        toggleBtn.BackgroundColor3 = enabled and Color3.fromRGB(70, 255, 70) or Color3.fromRGB(255, 70, 70)
+        callback(enabled)
+    end)
+
+    return function()
+        return enabled
+    end
+end
+
+-- Features
+local features = {
+    silentAim = false,
+    esp = false,
+    autoFarm = false,
+    godMode = false,
+    aimPart = "Head"
+}
+
+-- Silent Aim
+local silentAimConn
+createToggle(scrollFrame, "Silent Aim", 1, function(enabled)
+    features.silentAim = enabled
+    if silentAimConn then silentAimConn:Disconnect() end
+    
+    if enabled then
+        silentAimConn = RunService.RenderStepped:Connect(function()
+            if not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("Humanoid") then return end
+            
+            local mouse = LocalPlayer:GetMouse()
+            local target = nil
+            local closestDistance = 50
+            
+            for _, player in pairs(Players:GetPlayers()) do
+                if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
+                    local part = player.Character:FindFirstChild(features.aimPart)
+                    if part then
+                        local screenPos, onScreen = workspace.CurrentCamera:WorldToViewportPoint(part.Position)
+                        if onScreen then
+                            local distance = (Vector2.new(screenPos.X, screenPos.Y) - Vector2.new(mouse.X, mouse.Y)).Magnitude
+                            if distance < closestDistance then
+                                closestDistance = distance
+                                target = part
+                            end
+                        end
+                    end
+                end
+            end
+            
+            if target then
+                local direction = (target.Position - workspace.CurrentCamera.CFrame.Position).Unit
+                workspace.CurrentCamera.CFrame = CFrame.lookAt(workspace.CurrentCamera.CFrame.Position, workspace.CurrentCamera.CFrame.Position + direction)
+            end
+        end)
+    end
+end)
+
+-- Aim Part Selector
+local partFrame = Instance.new("Frame")
+partFrame.Size = UDim2.new(1, -20, 0, 35)
+partFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+partFrame.BorderSizePixel = 0
+partFrame.Parent = scrollFrame
+uiList:AddChild(partFrame)
+
+local partLabel = Instance.new("TextLabel")
+partLabel.Text = "Aim Part:"
+partLabel.Size = UDim2.new(0.3, 0, 1, 0)
+partLabel.BackgroundTransparency = 1
+partLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+partLabel.TextXAlignment = Enum.TextXAlignment.Left
+partLabel.Font = Enum.Font.Gotham
+partLabel.TextSize = 13
+partLabel.Parent = partFrame
+
+local partDropdown = Instance.new("TextButton")
+partDropdown.Text = features.aimPart
+partDropdown.Size = UDim2.new(0, 100, 0, 25)
+partDropdown.Position = UDim2.new(0.3, 10, 0.5, -12.5)
+partDropdown.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+partDropdown.TextColor3 = Color3.fromRGB(255, 255, 255)
+partDropdown.Font = Enum.Font.Gotham
+partDropdown.TextSize = 12
+partDropdown.Parent = partFrame
+
+partDropdown.MouseButton1Click:Connect(function()
+    local parts = {"Head", "HumanoidRootPart", "Torso"}
+    local currentIndex = table.find(parts, features.aimPart) or 1
+    currentIndex = currentIndex % #parts + 1
+    features.aimPart = parts[currentIndex]
+    partDropdown.Text = features.aimPart
+end)
+
+-- ESP
+local espConn
+createToggle(scrollFrame, "Player ESP", 2, function(enabled)
+    features.esp = enabled
+    if espConn then espConn:Disconnect() end
+    
+    if enabled then
+        local espObjects = {}
+        
+        local function createESP(player)
+            if player == LocalPlayer then return end
+            
+            local highlight = Instance.new("Highlight")
+            highlight.FillColor = Color3.fromRGB(255, 0, 0)
+            highlight.FillTransparency = 0.5
+            highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+            
+            local billboard = Instance.new("BillboardGui")
+            billboard.Size = UDim2.new(0, 100, 0, 30)
+            billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+            billboard.AlwaysOnTop = true
+            
+            local nameLabel = Instance.new("TextLabel")
+            nameLabel.Text = player.Name
+            nameLabel.Size = UDim2.new(1, 0, 1, 0)
+            nameLabel.BackgroundTransparency = 1
+            nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+            nameLabel.TextStrokeTransparency = 0.5
+            nameLabel.Font = Enum.Font.GothamBold
+            nameLabel.TextSize = 12
+            nameLabel.Parent = billboard
+            
+            espObjects[player] = {highlight = highlight, billboard = billboard}
+            
+            local function update()
+                if player.Character then
+                    highlight.Parent = player.Character
+                    billboard.Parent = player.Character:FindFirstChild("Head") or player.Character
+                else
+                    highlight.Parent = nil
+                    billboard.Parent = nil
+                end
+            end
+            
+            player.CharacterAdded:Connect(update)
+            update()
+        end
+        
+        for _, player in pairs(Players:GetPlayers()) do
+            createESP(player)
+        end
+        
+        Players.PlayerAdded:Connect(createESP)
+        
+        espConn = {
+            disconnect = function()
+                for _, obj in pairs(espObjects) do
+                    obj.highlight:Destroy()
+                    obj.billboard:Destroy()
+                end
+            end
+        }
+        
+        espConn.disconnect = function()
+            for _, obj in pairs(espObjects) do
+                pcall(function() obj.highlight:Destroy() end)
+                pcall(function() obj.billboard:Destroy() end)
+            end
+            espObjects = {}
+        end
+    elseif espConn and espConn.disconnect then
+        espConn.disconnect()
+    end
+end)
+
+-- God Mode
+createToggle(scrollFrame, "God Mode", 3, function(enabled)
+    features.godMode = enabled
+    
+    if enabled then
+        LocalPlayer.CharacterAdded:Connect(function(character)
+            local humanoid = character:WaitForChild("Humanoid")
+            humanoid.MaxHealth = math.huge
+            humanoid.Health = math.huge
+            humanoid.BreakJointsOnDeath = false
+        end)
+        
+        if LocalPlayer.Character then
+            local humanoid = LocalPlayer.Character:FindFirstChild("Humanoid")
+            if humanoid then
+                humanoid.MaxHealth = math.huge
+                humanoid.Health = math.huge
+            end
+        end
+    end
+end)
+
+-- Auto Farm
+local farmConn
+createToggle(scrollFrame, "Auto Farm", 4, function(enabled)
+    features.autoFarm = enabled
+    
+    if farmConn then farmConn:Disconnect() end
+    
+    if enabled then
+        farmConn = RunService.RenderStepped:Connect(function()
+            if not features.autoFarm then return end
+            
+            local nearestEnemy = nil
+            local nearestDistance = 100
+            
+            for _, player in pairs(Players:GetPlayers()) do
+                if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
+                    local root = player.Character:FindFirstChild("HumanoidRootPart")
+                    if root and LocalPlayer.Character then
+                        local charRoot = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                        if charRoot then
+                            local distance = (charRoot.Position - root.Position).Magnitude
+                            if distance < nearestDistance then
+                                nearestDistance = distance
+                                nearestEnemy = player
+                            end
+                        end
+                    end
+                end
+            end
+            
+            if nearestEnemy and LocalPlayer.Character then
+                local humanoid = LocalPlayer.Character:FindFirstChild("Humanoid")
+                local rootPart = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                
+                if humanoid and rootPart and nearestEnemy.Character then
+                    local enemyRoot = nearestEnemy.Character:FindFirstChild("HumanoidRootPart")
+                    if enemyRoot then
+                        rootPart.CFrame = CFrame.new(rootPart.Position, enemyRoot.Position)
+                        humanoid.WalkSpeed = 50
+                        
+                        if nearestDistance < 8 then
+                            local tool = LocalPlayer.Character:FindFirstChildWhichIsA("Tool")
+                            if tool then
+                                tool:Activate()
+                            end
+                        end
+                    end
+                end
+            else
+                if LocalPlayer.Character then
+                    local humanoid = LocalPlayer.Character:FindFirstChild("Humanoid")
+                    if humanoid then
+                        humanoid.WalkSpeed = 16
+                    end
+                end
+            end
+        end)
+    else
+        if LocalPlayer.Character then
+            local humanoid = LocalPlayer.Character:FindFirstChild("Humanoid")
+            if humanoid then
+                humanoid.WalkSpeed = 16
+            end
+        end
+    end
+end)
+
+-- Status Text
+local statusText = Instance.new("TextLabel")
+statusText.Text = "✅ Xeno Optimized | Ready"
+statusText.Size = UDim2.new(1, -20, 0, 30)
+statusText.Position = UDim2.new(0, 10, 1, -40)
+statusText.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+statusText.TextColor3 = Color3.fromRGB(100, 255, 100)
+statusText.Font = Enum.Font.Gotham
+statusText.TextSize = 11
+statusText.Parent = mainFrame
+
+print("✅ War Machines Xeno Hub loaded successfully!")
